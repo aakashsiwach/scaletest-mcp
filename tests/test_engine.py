@@ -25,3 +25,32 @@ async def test_load_test_rejects_vus_over_configured_cap():
     )
     assert result["started"] is False
     assert "virtual_users" in result["error"]
+
+@pytest.mark.asyncio
+async def test_each_load_test_uses_a_unique_summary_path(monkeypatch, tmp_path):
+    from scaletest_mcp import engine
+
+    monkeypatch.setattr(engine, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(engine, "settings", engine.settings.__class__(results_dir="results"))
+    monkeypatch.setattr(engine.shutil, "which", lambda _: "/usr/bin/k6")
+    k6_script = tmp_path / "http-test.js"
+    k6_script.touch()
+    monkeypatch.setattr(engine, "K6_SCRIPT", k6_script)
+    monkeypatch.setattr(engine, "resolve_target", lambda url, allow_private: (url, frozenset({"93.184.216.34"})))
+    paths = []
+
+    class Process:
+        returncode = 0
+
+        async def communicate(self):
+            return b"ok", None
+
+    async def fake_create(*args, **kwargs):
+        command = args
+        paths.append(command[command.index("--summary-export") + 1])
+        return Process()
+
+    monkeypatch.setattr(engine.asyncio, "create_subprocess_exec", fake_create)
+    await engine.run_load_test("https://example.com", authorization_confirmed=True)
+    await engine.run_load_test("https://example.com", authorization_confirmed=True)
+    assert len(paths) == 2 and paths[0] != paths[1]

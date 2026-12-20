@@ -3,12 +3,33 @@ from __future__ import annotations
 import asyncio
 import json
 import shutil
+import uuid
 from pathlib import Path
 
 import httpx
 
 from .config import settings
-from .security import TargetValidationError, validate_target
+from .security import TargetValidationError, resolve_target
+
+
+class _PinnedResolver:
+    """Resolver constrained to addresses checked by URL validation."""
+
+    def __init__(self, addresses: frozenset[str]):
+        self.addresses = addresses
+
+    async def resolve(self, host: str, port: int, family: int = 0):
+        import socket
+
+        return [
+            {"host": address, "port": port, "family": socket.AF_INET6 if ":" in address else socket.AF_INET,
+             "socktype": socket.SOCK_STREAM, "proto": 0, "flags": 0}
+            for address in sorted(self.addresses)
+        ]
+
+    async def aclose(self):
+        return None
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 K6_SCRIPT = PROJECT_ROOT / "load" / "k6" / "http-test.js"
@@ -16,15 +37,20 @@ K6_SCRIPT = PROJECT_ROOT / "load" / "k6" / "http-test.js"
 async def validate_url(url: str) -> dict:
     """Validate a URL and issue exactly one low-impact HEAD request."""
     try:
-        safe_url = validate_target(url, settings.allow_private_targets)
+        safe_url, validated_addresses = resolve_target(url, settings.allow_private_targets)
     except TargetValidationError as exc:
         return {"valid": False, "error": str(exc)}
 
     try:
+        transport = httpx.AsyncHTTPTransport(
+            retries=0,
+            resolver=_PinnedResolver(validated_addresses),
+        )
         async with httpx.AsyncClient(
             timeout=settings.request_timeout_seconds,
             follow_redirects=False,
             headers={"User-Agent": "ScaleTest-MCP/0.1"},
+            transport=transport,
         ) as client:
             response = await client.head(safe_url)
         return {
@@ -52,7 +78,7 @@ async def run_load_test(
         return {"started": False, "error": f"duration_seconds must be between 5 and {settings.max_duration_seconds}."}
 
     try:
-        safe_url = validate_target(url, settings.allow_private_targets)
+        safe_url, _ = resolve_target(url, settings.allow_private_targets)
     except TargetValidationError as exc:
         return {"started": False, "error": str(exc)}
 
@@ -64,8 +90,7 @@ async def run_load_test(
 
     results_dir = PROJECT_ROOT / settings.results_dir
     results_dir.mkdir(parents=True, exist_ok=True)
-    summary_path = results_dir / "latest-summary.json"
-    summary_path.unlink(missing_ok=True)
+    summary_path = results_dir / f"summary-{uuid.uuid4().hex}.json"
 
     command = [
         k6_path, "run", "--quiet", "--summary-export", str(summary_path),
@@ -109,11 +134,12 @@ async def run_load_test(
     }
 
 def latest_summary() -> dict:
-    """Read the most recent k6 summary, if present."""
-    summary_path = PROJECT_ROOT / settings.results_dir / "latest-summary.json"
-    if not summary_path.is_file():
+    """Return a summary only when one exists; run outputs are isolated by UUID."""
+    results_dir = PROJECT_ROOT / settings.results_dir
+    summaries = sorted(results_dir.glob("summary-*.json"), key=lambda path: path.stat().st_mtime, reverse=True) if results_dir.is_dir() else []
+    if not summaries:
         return {"available": False, "message": "No test summary exists yet."}
     try:
-        return {"available": True, "summary": json.loads(summary_path.read_text(encoding="utf-8"))}
+        return {"available": True, "summary": json.loads(summaries[0].read_text(encoding="utf-8")), "file": summaries[0].name}
     except (OSError, json.JSONDecodeError) as exc:
         return {"available": False, "error": str(exc)}

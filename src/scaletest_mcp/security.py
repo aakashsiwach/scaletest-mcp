@@ -10,7 +10,7 @@ class TargetValidationError(ValueError):
     """Raised when a target URL is invalid or outside the configured network policy."""
 
 
-def validate_target(url: str, allow_private: bool = False) -> str:
+def resolve_target(url: str, allow_private: bool = False) -> tuple[str, frozenset[str]]:
     value = url.strip()
     parsed = urlparse(value)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
@@ -24,9 +24,20 @@ def validate_target(url: str, allow_private: bool = False) -> str:
     if port is not None and not 1 <= port <= 65535:
         raise TargetValidationError("Target port is outside the valid range.")
 
+    literal_ip = None
+    try:
+        literal_ip = ipaddress.ip_address(parsed.hostname)
+    except ValueError:
+        pass
     host = parsed.hostname.rstrip(".").lower()
     if host in {"localhost", "localhost.localdomain"} and not allow_private:
         raise TargetValidationError("Local targets are disabled. Set SCALETEST_ALLOW_PRIVATE_TARGETS=true for local demos.")
+
+    if literal_ip is not None:
+        addresses = {str(literal_ip)}
+        if not allow_private and not literal_ip.is_global:
+            raise TargetValidationError(f"Target resolves to a non-public address ({literal_ip}); private, loopback, link-local and reserved targets are blocked.")
+        return value, frozenset(addresses)
 
     try:
         records = socket.getaddrinfo(
@@ -46,4 +57,10 @@ def validate_target(url: str, allow_private: bool = False) -> str:
                 raise TargetValidationError(
                     f"Target resolves to a non-public address ({address}); private, loopback, link-local and reserved targets are blocked."
                 )
+    return value, frozenset(addresses)
+
+
+def validate_target(url: str, allow_private: bool = False) -> str:
+    """Validate a target and return its normalized input URL."""
+    value, _ = resolve_target(url, allow_private)
     return value
