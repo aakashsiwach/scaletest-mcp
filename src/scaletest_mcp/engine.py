@@ -11,6 +11,25 @@ import httpx
 from .config import settings
 from .security import TargetValidationError, resolve_target, validate_target
 
+class _PinnedResolver:
+    """Resolver constrained to addresses checked by URL validation."""
+
+    def __init__(self, addresses: frozenset[str]):
+        self.addresses = addresses
+
+    async def resolve(self, host: str, port: int, family: int = 0):
+        import socket
+
+        return [
+            {"host": address, "port": port, "family": socket.AF_INET6 if ":" in address else socket.AF_INET,
+             "socktype": socket.SOCK_STREAM, "proto": 0, "flags": 0}
+            for address in sorted(self.addresses)
+        ]
+
+    async def aclose(self):
+        return None
+
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 K6_SCRIPT = PROJECT_ROOT / "load" / "k6" / "http-test.js"
 
