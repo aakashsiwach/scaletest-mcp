@@ -31,7 +31,7 @@ async def test_each_load_test_uses_a_unique_summary_path(monkeypatch, tmp_path):
     import scaletest_mcp.engine as engine
 
     monkeypatch.setattr(engine, "PROJECT_ROOT", tmp_path)
-    monkeypatch.setattr(engine.settings, "results_dir", "results")
+    monkeypatch.setattr(engine, "settings", engine.settings.__class__(results_dir="results"))
     monkeypatch.setattr(engine.shutil, "which", lambda _: "/usr/bin/k6")
     monkeypatch.setattr(engine.K6_SCRIPT, "is_file", lambda: True)
     monkeypatch.setattr(engine, "validate_target", lambda url, allow_private: url)
