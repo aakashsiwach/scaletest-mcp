@@ -53,7 +53,7 @@ async def run_load_test(
         return {"started": False, "error": f"duration_seconds must be between 5 and {settings.max_duration_seconds}."}
 
     try:
-        safe_url = validate_target(url, settings.allow_private_targets)
+        safe_url, _ = resolve_target(url, settings.allow_private_targets)
     except TargetValidationError as exc:
         return {"started": False, "error": str(exc)}
 
@@ -65,8 +65,7 @@ async def run_load_test(
 
     results_dir = PROJECT_ROOT / settings.results_dir
     results_dir.mkdir(parents=True, exist_ok=True)
-    summary_path = results_dir / "latest-summary.json"
-    summary_path.unlink(missing_ok=True)
+    summary_path = results_dir / f"summary-{uuid.uuid4().hex}.json"
 
     command = [
         k6_path, "run", "--quiet", "--summary-export", str(summary_path),
