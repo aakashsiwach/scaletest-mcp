@@ -10,7 +10,7 @@ class TargetValidationError(ValueError):
     """Raised when a target URL is invalid or outside the configured network policy."""
 
 
-def validate_target(url: str, allow_private: bool = False) -> str:
+def resolve_target(url: str, allow_private: bool = False) -> tuple[str, frozenset[str]]:
     value = url.strip()
     parsed = urlparse(value)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
@@ -46,4 +46,10 @@ def validate_target(url: str, allow_private: bool = False) -> str:
                 raise TargetValidationError(
                     f"Target resolves to a non-public address ({address}); private, loopback, link-local and reserved targets are blocked."
                 )
+    return value, frozenset(addresses)
+
+
+def validate_target(url: str, allow_private: bool = False) -> str:
+    """Validate a target and return its normalized input URL."""
+    value, _ = resolve_target(url, allow_private)
     return value
