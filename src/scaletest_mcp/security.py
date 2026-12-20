@@ -24,9 +24,20 @@ def resolve_target(url: str, allow_private: bool = False) -> tuple[str, frozense
     if port is not None and not 1 <= port <= 65535:
         raise TargetValidationError("Target port is outside the valid range.")
 
+    literal_ip = None
+    try:
+        literal_ip = ipaddress.ip_address(parsed.hostname)
+    except ValueError:
+        pass
     host = parsed.hostname.rstrip(".").lower()
     if host in {"localhost", "localhost.localdomain"} and not allow_private:
         raise TargetValidationError("Local targets are disabled. Set SCALETEST_ALLOW_PRIVATE_TARGETS=true for local demos.")
+
+    if literal_ip is not None:
+        addresses = {str(literal_ip)}
+        if not allow_private and not literal_ip.is_global:
+            raise TargetValidationError(f"Target resolves to a non-public address ({literal_ip}); private, loopback, link-local and reserved targets are blocked.")
+        return value, frozenset(addresses)
 
     try:
         records = socket.getaddrinfo(
