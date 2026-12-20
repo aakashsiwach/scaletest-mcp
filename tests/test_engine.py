@@ -33,7 +33,9 @@ async def test_each_load_test_uses_a_unique_summary_path(monkeypatch, tmp_path):
     monkeypatch.setattr(engine, "PROJECT_ROOT", tmp_path)
     monkeypatch.setattr(engine, "settings", engine.settings.__class__(results_dir="results"))
     monkeypatch.setattr(engine.shutil, "which", lambda _: "/usr/bin/k6")
-    monkeypatch.setattr(engine.K6_SCRIPT, "is_file", lambda: True)
+    k6_script = tmp_path / "http-test.js"
+    k6_script.touch()
+    monkeypatch.setattr(engine, "K6_SCRIPT", k6_script)
     monkeypatch.setattr(engine, "validate_target", lambda url, allow_private: url)
     paths = []
 
