@@ -36,7 +36,7 @@ async def test_each_load_test_uses_a_unique_summary_path(monkeypatch, tmp_path):
     k6_script = tmp_path / "http-test.js"
     k6_script.touch()
     monkeypatch.setattr(engine, "K6_SCRIPT", k6_script)
-    monkeypatch.setattr(engine, "validate_target", lambda url, allow_private: url)
+    monkeypatch.setattr(engine, "resolve_target", lambda url, allow_private: (url, frozenset({"93.184.216.34"})))
     paths = []
 
     class Process:
