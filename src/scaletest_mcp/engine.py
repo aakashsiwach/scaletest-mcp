@@ -3,12 +3,13 @@ from __future__ import annotations
 import asyncio
 import json
 import shutil
+import uuid
 from pathlib import Path
 
 import httpx
 
 from .config import settings
-from .security import TargetValidationError, validate_target
+from .security import TargetValidationError, resolve_target, validate_target
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 K6_SCRIPT = PROJECT_ROOT / "load" / "k6" / "http-test.js"
