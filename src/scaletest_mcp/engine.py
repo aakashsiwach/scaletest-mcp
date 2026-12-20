@@ -133,11 +133,12 @@ async def run_load_test(
     }
 
 def latest_summary() -> dict:
-    """Read the most recent k6 summary, if present."""
-    summary_path = PROJECT_ROOT / settings.results_dir / "latest-summary.json"
-    if not summary_path.is_file():
+    """Return a summary only when one exists; run outputs are isolated by UUID."""
+    results_dir = PROJECT_ROOT / settings.results_dir
+    summaries = sorted(results_dir.glob("summary-*.json"), key=lambda path: path.stat().st_mtime, reverse=True) if results_dir.is_dir() else []
+    if not summaries:
         return {"available": False, "message": "No test summary exists yet."}
     try:
-        return {"available": True, "summary": json.loads(summary_path.read_text(encoding="utf-8"))}
+        return {"available": True, "summary": json.loads(summaries[0].read_text(encoding="utf-8")), "file": summaries[0].name}
     except (OSError, json.JSONDecodeError) as exc:
         return {"available": False, "error": str(exc)}
