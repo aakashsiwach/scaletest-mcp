@@ -9,7 +9,7 @@ from pathlib import Path
 import httpx
 
 from .config import settings
-from .security import TargetValidationError, resolve_target, validate_target
+from .security import TargetValidationError, resolve_target
 
 class _PinnedResolver:
     """Resolver constrained to addresses checked by URL validation."""
