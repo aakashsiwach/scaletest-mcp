@@ -46,7 +46,8 @@ async def test_each_load_test_uses_a_unique_summary_path(monkeypatch, tmp_path):
             return b"ok", None
 
     async def fake_create(*args, **kwargs):
-        paths.append(next(arg.split("=", 1)[1] for arg in args[0] if arg.startswith("--summary-export=")))
+        command = args[0]
+        paths.append(command[command.index("--summary-export") + 1])
         return Process()
 
     monkeypatch.setattr(engine.asyncio, "create_subprocess_exec", fake_create)
