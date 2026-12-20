@@ -17,15 +17,20 @@ K6_SCRIPT = PROJECT_ROOT / "load" / "k6" / "http-test.js"
 async def validate_url(url: str) -> dict:
     """Validate a URL and issue exactly one low-impact HEAD request."""
     try:
-        safe_url = validate_target(url, settings.allow_private_targets)
+        safe_url, validated_addresses = resolve_target(url, settings.allow_private_targets)
     except TargetValidationError as exc:
         return {"valid": False, "error": str(exc)}
 
     try:
+        transport = httpx.AsyncHTTPTransport(
+            retries=0,
+            resolver=_PinnedResolver(validated_addresses),
+        )
         async with httpx.AsyncClient(
             timeout=settings.request_timeout_seconds,
             follow_redirects=False,
             headers={"User-Agent": "ScaleTest-MCP/0.1"},
+            transport=transport,
         ) as client:
             response = await client.head(safe_url)
         return {
