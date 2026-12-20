@@ -28,7 +28,7 @@ async def test_load_test_rejects_vus_over_configured_cap():
 
 @pytest.mark.asyncio
 async def test_each_load_test_uses_a_unique_summary_path(monkeypatch, tmp_path):
-    import scaletest_mcp.engine as engine
+    from scaletest_mcp import engine
 
     monkeypatch.setattr(engine, "PROJECT_ROOT", tmp_path)
     monkeypatch.setattr(engine, "settings", engine.settings.__class__(results_dir="results"))
