@@ -46,7 +46,7 @@ async def test_each_load_test_uses_a_unique_summary_path(monkeypatch, tmp_path):
             return b"ok", None
 
     async def fake_create(*args, **kwargs):
-        command = args[0]
+        command = args
         paths.append(command[command.index("--summary-export") + 1])
         return Process()
 
